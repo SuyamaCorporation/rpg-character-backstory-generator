@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RPGキャラクター 背景ストーリー ジェネレーター</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .select-card { transition: all 0.2s; cursor: pointer; }
+  .select-card.selected { border-color: #818cf8; background: rgba(99,102,241,0.2); }
+  .story-appear { animation: storyIn 0.5s ease forwards; }
+  @keyframes storyIn { from{opacity:0;transform:scale(0.97)} to{opacity:1;transform:scale(1)} }
+  .char-attr { animation: attrIn 0.4s ease both; }
+  @keyframes attrIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
+  textarea.share-box { resize: none; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+<div class="max-w-4xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-violet-400 mb-1">⚔️ RPGキャラクター背景ストーリー ジェネレーター</h1>
+  <p class="text-gray-400 text-sm mb-4">種族・職業・出身地・動機を選んで唯一無二のキャラクターを生成しよう</p>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Builder -->
+    <div class="space-y-4">
+      <!-- Race -->
+      <div class="bg-gray-800 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-sm font-semibold text-violet-300">種族</h3>
+          <button class="rand-btn text-xs text-gray-500 hover:text-violet-400 transition" data-target="race" aria-label="種族をランダム">🎲 ランダム</button>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5" id="raceGrid"></div>
+      </div>
+      <!-- Class -->
+      <div class="bg-gray-800 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-sm font-semibold text-violet-300">職業</h3>
+          <button class="rand-btn text-xs text-gray-500 hover:text-violet-400 transition" data-target="class" aria-label="職業をランダム">🎲 ランダム</button>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5" id="classGrid"></div>
+      </div>
+      <!-- Origin -->
+      <div class="bg-gray-800 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-sm font-semibold text-violet-300">出身地</h3>
+          <button class="rand-btn text-xs text-gray-500 hover:text-violet-400 transition" data-target="origin" aria-label="出身地をランダム">🎲 ランダム</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5" id="originGrid"></div>
+      </div>
+      <!-- Motivation -->
+      <div class="bg-gray-800 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-sm font-semibold text-violet-300">動機</h3>
+          <button class="rand-btn text-xs text-gray-500 hover:text-violet-400 transition" data-target="motivation" aria-label="動機をランダム">🎲 ランダム</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5" id="motivationGrid"></div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="generateBtn" class="flex-1 bg-violet-600 hover:bg-violet-500 text-white font-bold py-3 px-4 rounded-xl transition" aria-label="キャラクターを生成">
+          ✨ キャラクターを生成
+        </button>
+        <button id="randomAllBtn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-xl transition" aria-label="全てをランダムに">
+          🎰
+        </button>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div id="resultPanel">
+      <div class="bg-gray-800/50 rounded-2xl p-6 text-center text-gray-600 h-full flex flex-col items-center justify-center min-h-64">
+        <div class="text-5xl mb-3">⚔️</div>
+        <p class="text-sm">左でキャラクターを設定して<br>「生成」ボタンを押してください</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Characters -->
+  <div class="mt-4 bg-gray-800 rounded-xl p-4">
+    <div class="flex justify-between items-center mb-3">
+      <h3 class="text-sm font-semibold text-violet-300">💾 保存済みキャラクター</h3>
+      <button id="clearSavedBtn" class="text-xs text-gray-500 hover:text-red-400 transition" aria-label="保存済み削除">全削除</button>
+    </div>
+    <div id="savedList" class="flex flex-wrap gap-2"></div>
+  </div>
+</div>
+
+<script>
+const DATA = {
+  races: [
+    {id:'human',name:'人間',emoji:'👤',desc:'多様性と適応力に優れる最多種族'},
+    {id:'elf',name:'エルフ',emoji:'🧝',desc:'長命で魔法に長け、森を愛する優雅な種族'},
+    {id:'dwarf',name:'ドワーフ',emoji:'⛏️',desc:'頑強で鍛冶に秀でた山岳の職人種族'},
+    {id:'halfling',name:'ハーフリング',emoji:'🍃',desc:'小柄で足が速く幸運に恵まれた種族'},
+    {id:'orc',name:'オーク',emoji:'💪',desc:'強力な戦士として恐れられる誇り高き種族'},
+    {id:'dragonborn',name:'ドラゴン生まれ',emoji:'🐉',desc:'竜の血を引く誇り高き戦士の種族'},
+    {id:'undead',name:'アンデッド',emoji:'💀',desc:'死後に蘇った者たち。過去に縛られている'},
+    {id:'fairy',name:'フェアリー',emoji:'🧚',desc:'魔法の力を持つ小型の妖精種族'},
+    {id:'werewolf',name:'人狼',emoji:'🐺',desc:'満月に獣化する呪われた種族'},
+    {id:'mermaid',name:'人魚',emoji:'🧜',desc:'海を故郷とする半魚の種族'},
+    {id:'giant',name:'巨人族',emoji:'🏔️',desc:'山のように巨大な古い種族'},
+    {id:'android',name:'機械人形',emoji:'🤖',desc:'魔法で動く人型ゴーレム。心を持つか？'},
+    {id:'catfolk',name:'獣人（猫）',emoji:'🐱',desc:'猫の特性を持つ俊敏な獣人種族'},
+    {id:'celestial',name:'天界人',emoji:'✨',desc:'神々の加護を受けた半神的存在'},
+    {id:'shadow',name:'影族',emoji:'🌑',desc:'影の世界から来た神秘的な存在'},
+    {id:'goblin',name:'ゴブリン',emoji:'👺',desc:'小悪知恵が働くが忠誠心が篤い小型種族'},
+    {id:'vampire',name:'吸血鬼',emoji:'🦇',desc:'永遠の命を持つ夜の支配者'},
+    {id:'elemental',name:'精霊族',emoji:'🌊',desc:'自然の力そのものが意志を持った存在'},
+    {id:'tiefling',name:'悪魔生まれ',emoji:'😈',desc:'悪魔の血を引く偏見を受けやすい種族'},
+    {id:'kitsune',name:'狐人',emoji:'🦊',desc:'狐の姿を持つ変化の妖術師'},
+  ],
+  classes: [
+    {id:'warrior',name:'戦士',emoji:'⚔️',desc:'前線で戦う力強き剣士'},
+    {id:'mage',name:'魔術師',emoji:'🔮',desc:'古代の魔法を操る知識者'},
+    {id:'rogue',name:'盗賊',emoji:'🗡️',desc:'影に潜む暗殺・諜報のプロ'},
+    {id:'paladin',name:'聖騎士',emoji:'🛡️',desc:'神の教えに従う正義の守護者'},
+    {id:'ranger',name:'レンジャー',emoji:'🏹',desc:'自然を愛する弓使いと野生動物の友'},
+    {id:'bard',name:'吟遊詩人',emoji:'🎸',desc:'音楽と詩で心を癒し戦う芸術家'},
+    {id:'cleric',name:'僧侶',emoji:'⛪',desc:'神の奇跡で仲間を癒す回復の要'},
+    {id:'druid',name:'ドルイド',emoji:'🌿',desc:'自然界の精霊と交信する賢者'},
+    {id:'monk',name:'修道士',emoji:'🥋',desc:'精神と体の鍛錬による無刀の達人'},
+    {id:'necromancer',name:'死霊術師',emoji:'💀',desc:'死者の力を操る禁忌の魔術師'},
+    {id:'summoner',name:'召喚士',emoji:'🌀',desc:'別次元の存在を呼び出す儀式の達人'},
+    {id:'alchemist',name:'錬金術師',emoji:'⚗️',desc:'物質変換と爆発物で戦う発明家'},
+    {id:'assassin',name:'暗殺者',emoji:'🥷',desc:'暗闇に生きる影の処刑者'},
+    {id:'pirate',name:'海賊',emoji:'🏴‍☠️',desc:'海を舞台に生きる自由な荒くれ者'},
+    {id:'runesmith',name:'ルーン鍛冶師',emoji:'🔨',desc:'魔法の刻印を武器に刻む職人戦士'},
+    {id:'spellblade',name:'魔法剣士',emoji:'✨',desc:'剣技と魔法を融合させた二刀流の達人'},
+    {id:'oracle',name:'預言者',emoji:'🔭',desc:'未来を垣間見る不思議な能力者'},
+    {id:'gunslinger',name:'銃士',emoji:'🔫',desc:'魔法銃を操る近代的な戦士'},
+    {id:'shapeshifter',name:'変身使い',emoji:'🦋',desc:'任意の生き物に変身できる特殊能力者'},
+    {id:'timemage',name:'時間魔術師',emoji:'⏳',desc:'時間の流れを操る超稀少な魔法使い'},
+  ],
+  origins: [
+    {id:'forest',name:'深森の村',emoji:'🌲',desc:'人里離れた深い森の中の小さな村'},
+    {id:'city',name:'王都',emoji:'🏰',desc:'巨大な城壁に囲まれた帝国の首都'},
+    {id:'mountain',name:'霊峰の麓',emoji:'⛰️',desc:'神聖視される霊山の麓の修道院'},
+    {id:'sea',name:'港町',emoji:'⚓',desc:'多様な人種が行き交う活気ある港'},
+    {id:'desert',name:'砂漠のオアシス',emoji:'🏜️',desc:'命の水が湧く孤立した砂漠の集落'},
+    {id:'sky',name:'浮遊島',emoji:'🌤️',desc:'雲の上を漂う謎の空中都市'},
+    {id:'underground',name:'地下都市',emoji:'🕳️',desc:'地下深くに築かれた光の届かない都市'},
+    {id:'tundra',name:'凍原の集落',emoji:'❄️',desc:'極寒の凍原に生きる屈強な人々の里'},
+    {id:'volcano',name:'火山島',emoji:'🌋',desc:'常に噴火する火山の島の戦士部族'},
+    {id:'swamp',name:'霧の沼地',emoji:'🌿',desc:'魔物の跋扈する深い沼の辺境集落'},
+    {id:'ruins',name:'古代遺跡',emoji:'🏛️',desc:'失われた文明の遺跡に住み着いた者'},
+    {id:'wanderer',name:'旅の一族',emoji:'🚀',desc:'定住せず大陸を放浪する遊牧民族'},
+    {id:'magic_school',name:'魔法学院',emoji:'📚',desc:'大陸最高峰の魔法学府で育った'},
+    {id:'slum',name:'スラム街',emoji:'🏚️',desc:'大都市の底辺で生きのびた路上育ち'},
+    {id:'island',name:'秘境の孤島',emoji:'🏝️',desc:'地図にない秘境の孤立した島'},
+    {id:'heaven',name:'天上の庭',emoji:'🌈',desc:'神々の住む天界で生まれ落とされた'},
+    {id:'hell',name:'地獄の辺境',emoji:'🔥',desc:'悪魔が支配する地の底から逃げ出した'},
+    {id:'ghost_town',name:'幽霊街',emoji:'👻',desc:'人が消えた廃墟の街で一人育った'},
+    {id:'nomad_ship',name:'空賊船',emoji:'✈️',desc:'空を飛ぶ賊船で生まれ育った子'},
+    {id:'oracle_temple',name:'予言神殿',emoji:'🔮',desc:'予言の神を奉る神殿で育てられた巫女/神官'},
+  ],
+  motivations: [
+    {id:'revenge',name:'復讐',emoji:'🔥',desc:'家族や師匠を殺した敵への報復'},
+    {id:'glory',name:'名声',emoji:'🏆',desc:'最強の存在として歴史に名を刻む野望'},
+    {id:'redemption',name:'贖罪',emoji:'🙏',desc:'過去の過ちを取り消すための自己犠牲'},
+    {id:'discovery',name:'探求',emoji:'🔭',desc:'世界の真理・未知の秘宝を発見したい'},
+    {id:'protection',name:'守護',emoji:'🛡️',desc:'愛する者・弱者を守るために戦う'},
+    {id:'freedom',name:'自由',emoji:'🦅',desc:'誰にも縛られない完全な自由を求める'},
+    {id:'power',name:'力',emoji:'💪',desc:'誰よりも強くなることだけを追い求める'},
+    {id:'love',name:'愛',emoji:'❤️',desc:'失った愛する人を見つけ出すか、守るため'},
+    {id:'duty',name:'使命',emoji:'⚖️',desc:'神や王に与えられた聖なる使命を果たす'},
+    {id:'survival',name:'生存',emoji:'🌱',desc:'ただ今日を生き延びることだけを考える'},
+    {id:'curiosity',name:'好奇心',emoji:'🔍',desc:'面白そうなことには何でも首を突っ込む'},
+    {id:'wealth',name:'富',emoji:'💰',desc:'とにかくお金。それ以外は考えていない'},
+    {id:'chaos',name:'混沌',emoji:'🌀',desc:'世界の秩序を破壊することに喜びを感じる'},
+    {id:'peace',name:'平和',emoji:'🕊️',desc:'戦争のない世界を作ることが夢'},
+    {id:'identity',name:'自己証明',emoji:'🪞',desc:'本当の自分とは何かを知るための旅'},
+    {id:'prophecy',name:'予言',emoji:'📜',desc:'生まれる前から定められた宿命を果たす'},
+    {id:'balance',name:'均衡',emoji:'⚖️',desc:'世界の光と闇のバランスを保つために'},
+    {id:'humanity',name:'人間性',emoji:'🧠',desc:'自分が人間かどうかわからず、答えを探す'},
+    {id:'home',name:'帰還',emoji:'🏠',desc:'失われた故郷を取り戻すため戦い続ける'},
+    {id:'inheritance',name:'遺志',emoji:'🌟',desc:'先人の夢・遺産を継ぐことを誓った'},
+  ],
+};
+
+const PERSONALITIES = ['勇敢で無鉄砲','慎重で計算高い','陽気で楽観的','皮肉屋だが忠実','口下手だが行動力がある','知的で冷静','感情豊かで直感型','孤独を好む一匹狼','仲間思いで犠牲的精神旺盛','好奇心旺盛で落ち着きがない','クールで感情を見せない','根に持つが曲がったことは大嫌い'];
+const WEAKNESSES = ['過去のトラウマから逃げている','信頼することができない','勝負事に異常にこだわる','大切な人の前では弱くなる','お金にルーズ','完璧主義で失敗を極度に恐れる','すぐ感情的になる','嘘をつくことができない','自己犠牲が過剰','睡眠をとらないと凶暴化する'];
+const SECRETS = ['実は恐ろしい存在の転生体だと知っている','かつて同じ道の敵を殺したことがある','本当の力を意図的に封印している','仲間の誰かを密かに愛している','自分の命があと1年しかないことを知っている','仲間の敵と秘密の取引をしていた過去がある','超強力な魔道書を盗んで逃げてきた','実は王族の隠し子','かつて仲間を裏切って生き延びた','選ばれし者の予言が自分には当てはまらないと知っている'];
+const RIVALS = ['かつての師・今は敵になった存在','同じ目標を持つが手段を選ばない競争相手','過去に助けた命の恩人が今は障壁になっている','同じ血族の宿命のライバル','愛していたが世界の反対側に立つことになった人物'];
+
+const STORY_TEMPLATES = [
+  (r,c,o,m) => `${o.desc}、${r.name}の${c.name}「主人公」は生まれた。幼いころから${c.desc.split('。')[0]}の才を示し、村人たちからは特別な存在と見られていた。ある嵐の夜、運命は動き出す。${m.desc}という使命を胸に、${r.name}特有の${r.desc.split('。')[0]}を武器に旅立つことを決意した。行く先々で出会う冒険が、彼らの人格を少しずつ変えていくことになる。`,
+  (r,c,o,m) => `かつては普通の${r.name}の若者だった。しかし${o.desc}での出来事が全てを変えた。${c.name}としての力に目覚めた彼らは、${m.desc}という動機を持って世界へ飛び出す。${r.desc}という種族の宿命と、${c.desc}という職業の誇りを背負いながら、自分だけの道を切り拓いていく。`,
+  (r,c,o,m) => `「なぜ自分だけが特別な力を持つのか」——${r.name}の${c.name}は長年その問いを抱えてきた。${o.desc}での平穏な暮らしを捨て、${m.desc}という答えを求めて旅に出た。${r.desc}という血の呪いと、${c.desc}という才能の恩恵を同時に抱えながら、前へと踏み出す。`,
+];
+
+let selected = { race: null, class: null, origin: null, motivation: null };
+let savedChars = JSON.parse(localStorage.getItem('rpgChars') || '[]');
+let lastGenerated = null;
+
+function renderGrid(containerId, items, key) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = items.map(item => `
+    <button class="select-card rounded-lg p-2 border border-gray-700 text-center hover:border-violet-500 transition ${selected[key]?.id === item.id ? 'selected' : ''}"
+      data-key="${key}" data-id="${item.id}" aria-pressed="${selected[key]?.id === item.id}" aria-label="${item.name}（${item.emoji}）">
+      <div class="text-xl mb-0.5">${item.emoji}</div>
+      <div class="text-xs font-medium text-gray-300 leading-tight">${item.name}</div>
+    </button>
+  `).join('');
+  container.querySelectorAll('.select-card').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id;
+      const dataKey = btn.dataset.key;
+      const dataArr = DATA[dataKey === 'race' ? 'races' : dataKey === 'class' ? 'classes' : dataKey === 'origin' ? 'origins' : 'motivations'];
+      selected[dataKey] = dataArr.find(i => i.id === id);
+      renderGrid(containerId, items, key);
+    });
+  });
+}
+
+renderGrid('raceGrid', DATA.races, 'race');
+renderGrid('classGrid', DATA.classes, 'class');
+renderGrid('originGrid', DATA.origins, 'origin');
+renderGrid('motivationGrid', DATA.motivations, 'motivation');
+
+function randomFrom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+document.querySelectorAll('.rand-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.target;
+    const map = {race:'races',class:'classes',origin:'origins',motivation:'motivations'};
+    const gridMap = {race:'raceGrid',class:'classGrid',origin:'originGrid',motivation:'motivationGrid'};
+    selected[target] = randomFrom(DATA[map[target]]);
+    renderGrid(gridMap[target], DATA[map[target]], target);
+  });
+});
+
+document.getElementById('randomAllBtn').addEventListener('click', () => {
+  selected.race = randomFrom(DATA.races);
+  selected.class = randomFrom(DATA.classes);
+  selected.origin = randomFrom(DATA.origins);
+  selected.motivation = randomFrom(DATA.motivations);
+  renderGrid('raceGrid', DATA.races, 'race');
+  renderGrid('classGrid', DATA.classes, 'class');
+  renderGrid('originGrid', DATA.origins, 'origin');
+  renderGrid('motivationGrid', DATA.motivations, 'motivation');
+});
+
+function generate() {
+  const { race, class: cls, origin, motivation } = selected;
+  if (!race || !cls || !origin || !motivation) {
+    alert('種族・職業・出身地・動機を全て選択してください。ランダムボタンも使えます。');
+    return;
+  }
+
+  const story = STORY_TEMPLATES[Math.floor(Math.random() * STORY_TEMPLATES.length)](race, cls, origin, motivation);
+  const trait1 = randomFrom(PERSONALITIES);
+  const trait2 = randomFrom(PERSONALITIES.filter(p => p !== trait1));
+  const weakness = randomFrom(WEAKNESSES);
+  const secret = randomFrom(SECRETS);
+  const rival = randomFrom(RIVALS);
+  const name = generateName(race);
+
+  const char = { race, class: cls, origin, motivation, story, trait1, trait2, weakness, secret, rival, name, date: new Date().toLocaleDateString('ja') };
+  lastGenerated = char;
+
+  document.getElementById('resultPanel').innerHTML = `
+    <div class="bg-gray-800 rounded-2xl p-5 border border-violet-700/50 story-appear">
+      <div class="flex justify-between items-start mb-3">
+        <div>
+          <div class="text-xs text-gray-500">${race.emoji} ${race.name} / ${cls.emoji} ${cls.name}</div>
+          <div class="text-xl font-bold text-violet-300">${name}</div>
+        </div>
+        <div class="flex gap-2">
+          <button id="saveCharBtn" class="text-xs bg-violet-800 hover:bg-violet-700 text-violet-200 px-2 py-1 rounded-lg" aria-label="キャラクターを保存">💾 保存</button>
+          <button id="regenBtn" class="text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 px-2 py-1 rounded-lg" aria-label="再生成">🔄</button>
+        </div>
+      </div>
+
+      <div class="bg-gray-900/50 rounded-xl p-3 mb-3">
+        <div class="text-xs text-violet-400 mb-1">📖 背景ストーリー</div>
+        <p class="text-sm text-gray-300 leading-relaxed">${story}</p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2 mb-3">
+        ${[
+          {label:'性格特性①',val:trait1,icon:'🎭',color:'text-blue-300'},
+          {label:'性格特性②',val:trait2,icon:'🎭',color:'text-blue-300'},
+          {label:'弱点',val:weakness,icon:'💔',color:'text-red-300'},
+          {label:'秘密',val:secret,icon:'🤫',color:'text-yellow-300'},
+          {label:'ライバル',val:rival,icon:'⚔️',color:'text-orange-300'},
+        ].map((a,i) => `
+          <div class="char-attr flex gap-2 bg-gray-700/40 rounded-lg p-2" style="animation-delay:${i*0.07}s">
+            <span class="text-base">${a.icon}</span>
+            <div>
+              <div class="text-xs text-gray-500">${a.label}</div>
+              <div class="text-xs ${a.color}">${a.val}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="mb-3">
+        <div class="text-xs text-gray-500 mb-1">📋 シェア用テキスト</div>
+        <textarea class="share-box w-full bg-gray-900 text-xs text-gray-300 rounded-lg p-2 h-20 border border-gray-700" readonly aria-label="シェア用テキスト">${name}（${race.name}/${cls.name}）
+出身: ${origin.name} | 動機: ${motivation.name}
+性格: ${trait1}・${trait2}
+弱点: ${weakness}
+秘密: ${secret}
+ライバル: ${rival}
+
+${story}</textarea>
+        <button id="copyBtn" class="mt-1 text-xs text-indigo-400 hover:text-indigo-300" aria-label="テキストをコピー">📋 コピー</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('saveCharBtn').addEventListener('click', saveChar);
+  document.getElementById('regenBtn').addEventListener('click', generate);
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const ta = document.querySelector('.share-box');
+    navigator.clipboard.writeText(ta.value).then(() => {
+      document.getElementById('copyBtn').textContent = '✓ コピー完了';
+      setTimeout(() => { document.getElementById('copyBtn').textContent = '📋 コピー'; }, 2000);
+    });
+  });
+}
+
+function generateName(race) {
+  const prefixes = {
+    human:['ア','セイ','レン','ハル','ヨル'],elf:['エル','シル','アエ','フィン','ガル'],
+    dwarf:['ドゥ','バル','ター','グリ','ハン'],orc:['グル','ザグ','ラ','モ','クロ'],
+    dragonborn:['ドラ','テム','サル','ベル','カル'],default:['ルナ','アル','テオ','ミア','ゼフ'],
+  };
+  const suffixes = ['リア','ナス','トス','ウス','クス','セン','ラン','ディ','ノア','ス'];
+  const pre = (prefixes[race.id] || prefixes.default);
+  return pre[Math.floor(Math.random()*pre.length)] + suffixes[Math.floor(Math.random()*suffixes.length)];
+}
+
+function saveChar() {
+  if (!lastGenerated) return;
+  savedChars.unshift({ ...lastGenerated, savedAt: Date.now() });
+  if (savedChars.length > 10) savedChars.pop();
+  localStorage.setItem('rpgChars', JSON.stringify(savedChars));
+  renderSaved();
+  document.getElementById('saveCharBtn').textContent = '✓ 保存済み';
+}
+
+function renderSaved() {
+  const list = document.getElementById('savedList');
+  if (!savedChars.length) { list.innerHTML = '<p class="text-xs text-gray-600">まだ保存されていません</p>'; return; }
+  list.innerHTML = savedChars.map((c, i) => `
+    <div class="flex items-center gap-2 bg-gray-700/40 rounded-lg px-3 py-2 text-xs">
+      <span>${c.race.emoji}${c.class.emoji}</span>
+      <span class="text-violet-300 font-medium">${c.name}</span>
+      <span class="text-gray-500">${c.race.name}/${c.class.name}</span>
+      <button class="del-saved ml-1 text-red-500 hover:text-red-400" data-idx="${i}" aria-label="削除">✕</button>
+    </div>
+  `).join('');
+  document.querySelectorAll('.del-saved').forEach(btn => {
+    btn.addEventListener('click', () => {
+      savedChars.splice(parseInt(btn.dataset.idx), 1);
+      localStorage.setItem('rpgChars', JSON.stringify(savedChars));
+      renderSaved();
+    });
+  });
+}
+
+document.getElementById('generateBtn').addEventListener('click', generate);
+document.getElementById('clearSavedBtn').addEventListener('click', () => {
+  if (confirm('保存済みキャラクターを全て削除しますか？')) {
+    savedChars = [];
+    localStorage.removeItem('rpgChars');
+    renderSaved();
+  }
+});
+
+renderSaved();
+</script>
+</body>
+</html>
